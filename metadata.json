@@ -1,0 +1,5 @@
+{
+  "name": "M&T Cafe",
+  "description": "A modern, interactive coffee shop experience with parallax scrolling and dynamic animations.",
+  "requestFramePermissions": ["geolocation"]
+}

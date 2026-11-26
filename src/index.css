@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  
+  body {
+    @apply text-black antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight;
+  }
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-gray-50;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-gray-200 rounded-full hover:bg-gray-300 transition-colors;
+}
+
+/* GSAP Pinning Fix */
+.gsap-pin-spacer {
+  pointer-events: none;
+}
+/* =========================
+   MENU PAGE SAFE LAYOUT FIX (ONLY MENU)
+   ========================= */
+
+/* Prevent horizontal scroll only inside menu section */
+#menu {
+  overflow-x: hidden;
+}
+
+/* Keep menu layout stable */
+#menu * {
+  box-sizing: border-box;
+}
+
+/* =========================
+   MOBILE FIX FOR MENU ONLY
+   ========================= */
+@media (max-width: 768px) {
+
+  /* Allow menu layout to wrap properly */
+  #menu .flex {
+    flex-wrap: wrap;
+  }
+
+  /* Fix spacing inside menu only */
+  #menu .gap-16 {
+    gap: 2rem !important;
+  }
+
+  #menu .gap-12 {
+    gap: 1.5rem !important;
+  }
+
+  /* Menu section padding only */
+  #menu section {
+    padding-top: 4rem !important;
+    padding-bottom: 4rem !important;
+  }
+
+  /* Prevent grid overflow inside menu */
+  #menu .grid {
+    width: 100%;
+  }
+
+  /* Safety for absolute elements in menu */
+  #menu [class*="absolute"] {
+    max-width: 100%;
+  }
+}
+
+/* =========================
+   SMALL PHONES (MENU ONLY)
+   ========================= */
+@media (max-width: 400px) {
+
+  #menu section {
+    padding-top: 3rem !important;
+    padding-bottom: 3rem !important;
+  }
+}
