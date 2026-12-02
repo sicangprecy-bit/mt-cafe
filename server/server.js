@@ -4987,9 +4987,13 @@ app.patch(
         message: "Your order is on its way."
     },
     completed: {
-        title: "Order Completed",
-        message: "Your order has been completed."
-    }
+    title: "Order Completed",
+    message: "Your order has been completed."
+},
+cancelled: {
+    title: "Order Cancelled",
+    message: "Your order has been cancelled by M&T Cafe. Please contact us if you have questions."
+}
 };
 
 const statusNotification = statusNotifications[newStatus];
