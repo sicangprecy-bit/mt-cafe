@@ -40,9 +40,9 @@ const allowedOrigins = [
     "http://localhost:5173",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3002",
-    "http://127.0.0.1:5173"
+    "http://127.0.0.1:5173",
+    "https://mt-cafe.vercel.app"
 ];
-
 app.use(cors({
     origin: allowedOrigins,
     credentials: true
