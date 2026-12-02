@@ -342,7 +342,7 @@ export default function ForgotPassword() {
 
           <div className="absolute inset-0 opacity-30">
             <img
-              src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?q=80&w=1200"
+              src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/mt-cafe/photo-wall/esuruiia1yqhoyhbs2i9.jpg"
               alt="M&T Cafe coffee"
               className="w-full h-full object-cover"
             />
