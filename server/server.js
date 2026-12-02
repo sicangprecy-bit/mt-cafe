@@ -671,6 +671,7 @@ app.get("/api/db-test", async (req, res) => {
 // CUSTOMER REGISTRATION
 // ==========================================
 
+
 app.post("/api/auth/register", async (req, res) => {
     try {
         const fullName = String(
@@ -734,38 +735,51 @@ app.post("/api/auth/register", async (req, res) => {
             auth_provider: "local"
         };
 
+        // Generate the verification token BEFORE attempting email delivery.
+        const pendingToken = createPendingToken(
+            customer.id,
+            "register_otp"
+        );
+
+        let emailSent = false;
+
         try {
-            const pendingToken = await startEmailVerification(
+            await startEmailVerification(
                 customer,
                 "register_otp"
             );
 
-            return res.status(201).json({
-                success: true,
-                requiresOtp: true,
-                requiresOTP: true,
-                pendingToken,
-                message: "A verification code has been sent to your email."
-            });
-
+            emailSent = true;
         } catch (emailError) {
-            await db.execute(
-                "DELETE FROM users WHERE id = ?",
-                [customer.id]
+            // Keep the newly created account.
+            // The customer can use the resend verification endpoint.
+            console.error(
+                "Registration OTP email error:",
+                emailError
             );
-
-            throw emailError;
         }
+
+        return res.status(201).json({
+            success: true,
+            requiresOtp: true,
+            requiresOTP: true,
+            pendingToken,
+            emailSent,
+            message: emailSent
+                ? "A verification code has been sent to your email."
+                : "Your account was created, but the verification email could not be sent. Please try resending your verification code."
+        });
 
     } catch (error) {
         console.error("Registration error:", error);
 
-        res.status(500).json({
+        return res.status(500).json({
             success: false,
             message: "Unable to create your account. Please try again."
         });
     }
 });
+
 
 // ==========================================
 // CUSTOMER EMAIL LOGIN
