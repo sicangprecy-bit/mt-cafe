@@ -15,8 +15,9 @@ import {
   Loader2,
   CheckCircle2,
 } from "lucide-react";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 interface ApiResponse {
   success: boolean;

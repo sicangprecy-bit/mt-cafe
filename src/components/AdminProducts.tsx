@@ -15,8 +15,11 @@ import {
   Trash2,
 } from "lucide-react";
 import AdminShell from "./AdminShell";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 type Variant = {
   id?: number;

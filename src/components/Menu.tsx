@@ -12,8 +12,9 @@ import {
 import { useCart } from "../CartContext";
 import { useNavigate } from "react-router-dom";
 import useIsMobile from "./useIsMobile";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = `${API_ORIGIN}/api`;
 
 type Category =
   | "Coffee"

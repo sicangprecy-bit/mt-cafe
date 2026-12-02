@@ -8,6 +8,7 @@ import {
 } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Camera, X, Loader2, Trash2, ImagePlus } from "lucide-react";
+import { API_ORIGIN } from "../config";
 
 // ==========================================
 // TYPES + CONFIG
@@ -28,7 +29,9 @@ interface StoredUser {
   role?: string;
 }
 
-const API_URL = "http://localhost:5000";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 // Instax Mini photo area is 46 x 62 mm
 const PHOTO_RATIO = 46 / 62;

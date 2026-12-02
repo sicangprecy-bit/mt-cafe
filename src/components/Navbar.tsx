@@ -29,12 +29,13 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useCart } from "../CartContext";
 import useIsMobile from "./useIsMobile";
 import { useDialog } from "./ConfirmDialog";
+import { API_ORIGIN } from "../config";
 
 // ==========================================
 // API CONFIGURATION
 // ==========================================
 
-const API_BASE_URL = "http://localhost:5000";
+const API_BASE_URL = API_ORIGIN;
 const API_URL = `${API_BASE_URL}/api`;
 
 // ==========================================

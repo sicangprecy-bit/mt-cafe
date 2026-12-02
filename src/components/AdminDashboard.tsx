@@ -21,8 +21,10 @@ import {
 } from "lucide-react";
 
 import AdminShell, { CountUp } from "./AdminShell";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
 
 type OrderItem = { name: string; quantity: number; subtotal: number };
 

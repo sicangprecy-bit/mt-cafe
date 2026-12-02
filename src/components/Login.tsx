@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { Link, useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../config";
 
 import {
   Eye,
@@ -28,7 +29,7 @@ interface LoginProps {
 
 type AuthMode = "login" | "register";
 
-const API_URL = "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 interface AuthResponse {
   success: boolean;

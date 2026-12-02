@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { SavedAddressSection } from "./DeliveryDetails";
+import { API_ORIGIN } from "../config";
 
 // ==========================================
 // TYPES
@@ -45,7 +46,9 @@ interface ApiResponse {
 // API CONFIGURATION
 // ==========================================
 
-const API_URL = "http://localhost:5000";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 // ==========================================
 // API RESPONSE HANDLER

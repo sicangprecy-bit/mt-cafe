@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Send, Phone, Mail, MapPin, Clock, Loader2 } from "lucide-react";
 import ChatWidget from "./ChatWidgets";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 export default function Contact() {
   const [form, setForm] = useState({

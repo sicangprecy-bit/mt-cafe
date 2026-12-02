@@ -29,9 +29,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import AdminShell, { CountUp } from "./AdminShell";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
-const SOCKET_URL = "http://localhost:5000";
+
+const API_URL = `${API_ORIGIN}/api`;
+const SOCKET_URL = API_ORIGIN;
 
 /* ------------------------------------------------------------------ */
 /* TYPES + DATA MAPPING                                                */

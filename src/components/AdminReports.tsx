@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import AdminShell from "./AdminShell";
 import { useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../config";
 
 type DateFilter = "today" | "week" | "month" | "all";
 
@@ -39,7 +40,9 @@ type Order = {
   items?: OrderItem[];
 };
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 const money = (value: number) =>
   `₱${value.toLocaleString("en-PH", {

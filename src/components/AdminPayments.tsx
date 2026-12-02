@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import AdminShell from "./AdminShell";
 import { useNavigate } from "react-router-dom";
+import { API_ORIGIN } from "../config";
 
 type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
@@ -49,7 +50,9 @@ type Order = {
   items?: OrderItem[];
 };
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 const money = (value: number | string | undefined) =>
   `₱${Number(value || 0).toLocaleString("en-PH", {

@@ -31,8 +31,11 @@ import {
   Globe,
   type LucideIcon,
 } from "lucide-react";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000/api";
+
+const API_URL = `${API_ORIGIN}/api`;
+
 
 /* ------------------------------------------------------------------ */
 /* NAVIGATION                                                          */
