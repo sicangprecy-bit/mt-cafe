@@ -318,7 +318,7 @@ function UploadModal({
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/photos`, {
+      const response = await fetch(`${API_URL}/photos`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -676,7 +676,7 @@ export default function PhotoWall() {
     setError("");
 
     try {
-      const response = await fetch(`${API_URL}/api/photos`);
+      const response = await fetch(`${API_URL}/photos`);
       const data = await readJson(response);
 
       if (!response.ok || !data.success) {
