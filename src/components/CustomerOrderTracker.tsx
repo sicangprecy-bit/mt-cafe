@@ -8,8 +8,10 @@ import {
   Bike,
 } from "lucide-react";
 import { io } from "socket.io-client";
+import WaitEstimate from "./WaitEstimate";
+import { API_ORIGIN } from "../config";
 
-const API_BASE_URL = "http://localhost:5000";
+const API_BASE_URL = API_ORIGIN;
 
 type TrackedOrder = {
   id: number;
@@ -17,6 +19,7 @@ type TrackedOrder = {
   orderType: "delivery" | "pickup";
   totalAmount: number;
   orderStatus: string;
+  pickupTime?: string | null;
 };
 
 type Props = {
@@ -45,6 +48,24 @@ const STATUS_LABEL: Record<string, string> = {
   canceled: "Cancelled",
 };
 
+const formatPickupTime = (iso: string) => {
+  const date = new Date(iso);
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  const time = date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return sameDay
+    ? `Today, ${time}`
+    : `${date.toLocaleDateString(undefined, { weekday: "short" })}, ${time}`;
+};
+
 const isCancelled = (status: string) =>
   status === "cancelled" || status === "canceled";
 
@@ -57,7 +78,7 @@ export default function CustomerOrderTracker({ orderId }: Props) {
   trackedId.current = orderId;
 
   const refreshOrder = useCallback(async () => {
-    const token = localStorage.getItem("mtCafeToken");
+    const token = sessionStorage.getItem("mtCafeToken");
 
     if (!token) {
       setOrder(null);
@@ -118,7 +139,7 @@ export default function CustomerOrderTracker({ orderId }: Props) {
     previousStatus.current = null;
     void refreshOrder();
 
-    const token = localStorage.getItem("mtCafeToken");
+    const token = sessionStorage.getItem("mtCafeToken");
 
     const socket = io(API_BASE_URL, {
       transports: ["websocket", "polling"],
@@ -180,6 +201,16 @@ export default function CustomerOrderTracker({ orderId }: Props) {
           </span>
         </div>
 
+        {["pending", "confirmed", "preparing"].includes(status) &&
+          (order.pickupTime ? (
+            <div className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+              Scheduled pickup:{" "}
+              <strong>{formatPickupTime(order.pickupTime)}</strong>
+            </div>
+          ) : (
+            <WaitEstimate orderId={order.id} />
+          ))}
+
         {!cancelled && (
           <div className="border-t border-gray-100 pt-5">
             <h3 className="font-bold text-lg mb-4">Order Progress</h3>
@@ -234,6 +265,14 @@ export default function CustomerOrderTracker({ orderId }: Props) {
               {order.orderType}
             </strong>
           </p>
+          {order.pickupTime && (
+            <p>
+              Pickup Time:{" "}
+              <strong className="text-gray-800">
+                {formatPickupTime(order.pickupTime)}
+              </strong>
+            </p>
+          )}
           <p>
             Total:{" "}
             <strong className="text-gray-800">

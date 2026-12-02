@@ -1,3 +1,4 @@
+
 import dotenv from "dotenv";
 import path from "path";
 import fs from "fs";
@@ -28,25 +29,23 @@ dotenv.config({
 
 // ==========================================
 // LOAD FIREBASE SERVICE ACCOUNT
-//
-// Hosted server (Render, Railway, ...):
-//   set FIREBASE_SERVICE_ACCOUNT to the full contents of the JSON file.
-//
-// Your own computer:
-//   keep server/firebase-service-account.json (never commit it to Git).
 // ==========================================
 
-function loadServiceAccount() {
-    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
-        try {
-            return JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-        } catch {
-            throw new Error(
-                "FIREBASE_SERVICE_ACCOUNT is not valid JSON. Paste the whole service account file as one value."
-            );
-        }
-    }
+let serviceAccount;
 
+if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    // Production: Load credentials from Render environment variable
+    try {
+        serviceAccount = JSON.parse(
+            process.env.FIREBASE_SERVICE_ACCOUNT
+        );
+    } catch {
+        throw new Error(
+            "Invalid FIREBASE_SERVICE_ACCOUNT environment variable. Check its JSON format."
+        );
+    }
+} else {
+    // Local development: Load credentials from local JSON file
     const serviceAccountPath = path.resolve(
         __dirname,
         "../firebase-service-account.json"
@@ -54,18 +53,13 @@ function loadServiceAccount() {
 
     if (!fs.existsSync(serviceAccountPath)) {
         throw new Error(
-            "Firebase credentials not found. Set FIREBASE_SERVICE_ACCOUNT, or add server/firebase-service-account.json for local use."
+            "Firebase credentials not found. Configure FIREBASE_SERVICE_ACCOUNT or provide server/firebase-service-account.json."
         );
     }
 
-    return JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"));
-}
-
-const serviceAccount = loadServiceAccount();
-
-// Some hosts store the private key with literal "\n" characters.
-if (typeof serviceAccount.private_key === "string") {
-    serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, "\n");
+    serviceAccount = JSON.parse(
+        fs.readFileSync(serviceAccountPath, "utf8")
+    );
 }
 
 // ==========================================
@@ -78,7 +72,7 @@ if (
     !serviceAccount.private_key
 ) {
     throw new Error(
-        "Invalid Firebase service account. Check project_id, client_email, and private_key."
+        "Invalid Firebase service account credentials. Check project_id, client_email, and private_key."
     );
 }
 

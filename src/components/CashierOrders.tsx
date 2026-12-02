@@ -67,6 +67,7 @@ type CafeOrder = {
   paymentStatus: string;
   status: OrderStatus;
   createdAt: string;
+  pickupTime: string | null;
   items: OrderItem[];
   subtotal: number;
   discount: number;
@@ -112,6 +113,7 @@ function formatOrder(order: any): CafeOrder {
     paymentStatus: String(order.paymentStatus ?? order.payment_status ?? "pending"),
     status: formatStatus(order.status ?? order.order_status ?? "pending"),
     createdAt: order.createdAt ?? order.created_at,
+    pickupTime: order.pickupTime ?? order.pickup_time ?? null,
     items: (order.items ?? []).map((item: any) => ({
       id: item.id,
       name: item.name ?? item.product_name ?? "Product",
@@ -204,6 +206,18 @@ const formatElapsed = (minutes: number) => {
   if (minutes < 1) return "Just now";
   if (minutes < 60) return `${minutes}m ago`;
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m ago`;
+};
+
+const formatPickup = (iso: string) => {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  return isToday(iso)
+    ? `Today ${time}`
+    : `${date.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
 };
 
 const isToday = (iso: string) => {
@@ -306,7 +320,7 @@ function OrderCard({
   const style = STATUS_STYLE[order.status];
   const action = primaryAction(order);
   const moves = validMoves(order);
-  const minutes = minutesSince(order.createdAt, now);
+  const minutes = minutesSince(order.pickupTime || order.createdAt, now);
   const waiting = order.status === "Pending" || order.status === "Confirmed" || order.status === "Preparing";
   const late = waiting && minutes >= 20;
   const slow = waiting && minutes >= 10 && !late;
@@ -351,7 +365,13 @@ function OrderCard({
           </span>
 
           <p className={`text-xs mt-2 ${late ? "text-red-600 font-bold" : slow ? "text-amber-600 font-semibold" : "text-gray-400"}`}>
-            {late ? `Waiting ${minutes}m` : formatElapsed(minutes)}
+            {order.pickupTime && waiting
+              ? minutes > 0
+                ? `${minutes}m past pickup time`
+                : "Scheduled"
+              : late
+                ? `Waiting ${minutes}m`
+                : formatElapsed(minutes)}
           </p>
         </div>
       </div>
@@ -362,6 +382,13 @@ function OrderCard({
           {order.isDelivery ? <Bike size={13} /> : <Store size={13} />}
           {order.orderType}
         </span>
+
+        {order.pickupTime && (
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-1">
+            <Clock size={13} />
+            Pickup {formatPickup(order.pickupTime)}
+          </span>
+        )}
 
         <span
           className={`inline-flex items-center gap-1.5 rounded-lg text-xs font-bold px-2.5 py-1 ${
@@ -773,7 +800,8 @@ export default function CashierOrders() {
   const draggedMoves = dragged ? validMoves(dragged) : [];
 
   const sortOldestFirst = (a: CafeOrder, b: CafeOrder) =>
-    new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    new Date(a.pickupTime || a.createdAt).getTime() -
+    new Date(b.pickupTime || b.createdAt).getTime();
 
   const dropOn = (statusTarget: OrderStatus | null) => {
     if (!dragged || !statusTarget) return;

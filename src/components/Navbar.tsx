@@ -28,6 +28,7 @@ import { io } from "socket.io-client";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useCart } from "../CartContext";
 import useIsMobile from "./useIsMobile";
+import { useDialog } from "./ConfirmDialog";
 
 // ==========================================
 // API CONFIGURATION
@@ -185,6 +186,7 @@ const Navbar = forwardRef<HTMLButtonElement>((props, ref) => {
   const location = useLocation();
 
   const { itemCount } = useCart();
+  const { confirm, dialog } = useDialog();
 
   const isMobile = useIsMobile();
 
@@ -599,7 +601,21 @@ const Navbar = forwardRef<HTMLButtonElement>((props, ref) => {
   // LOGOUT
   // ==========================================
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Close the menus first so the popup is the only thing on screen.
+    setIsAccountOpen(false);
+    setIsMobileMenuOpen(false);
+
+    const confirmed = await confirm({
+      title: "Log out?",
+      message: "Are you sure you want to log out of your account?",
+      confirmLabel: "Yes, log out",
+      cancelLabel: "Cancel",
+      tone: "warning",
+    });
+
+    if (!confirmed) return;
+
     sessionStorage.removeItem("mtCafeAccess");
     sessionStorage.removeItem("mtCafeToken");
     sessionStorage.removeItem("mtCafeUser");
@@ -1452,6 +1468,8 @@ const Navbar = forwardRef<HTMLButtonElement>((props, ref) => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {dialog}
     </>
   );
 });

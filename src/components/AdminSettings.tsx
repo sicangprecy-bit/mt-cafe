@@ -13,6 +13,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import AdminShell from "./AdminShell";
+import WaitTimeSettings from "./WaitTimeSettings";
 
 type CafeSettings = {
   cafeName: string;
@@ -348,6 +349,10 @@ export default function AdminSettings() {
               />
 
             </section>
+
+            {/* ESTIMATED WAIT TIME (saved on the server) */}
+
+            <WaitTimeSettings />
 
             {/* NOTIFICATION SETTINGS */}
 

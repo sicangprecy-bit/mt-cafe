@@ -525,7 +525,7 @@ export default function Login({
 
         <div className="md:hidden relative h-60 shrink-0 overflow-hidden">
           <img
-            src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?q=80&w=1200"
+            src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/Gemini_Generated_Image_7p7d8s7p7d8s7p7d.jpg"
             alt="Coffee shop"
             className="absolute inset-0 w-full h-full object-cover opacity-40"
           />
@@ -556,7 +556,7 @@ export default function Login({
 
           <div className="absolute inset-0 opacity-30">
             <img
-              src="https://images.unsplash.com/photo-1442512595331-e89e73853f31?q=80&w=1200"
+              src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/Gemini_Generated_Image_7p7d8s7p7d8s7p7d.jpg"
               alt="Coffee shop"
               className="w-full h-full object-cover"
             />

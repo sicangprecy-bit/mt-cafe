@@ -34,22 +34,13 @@ if (!process.env.JWT_SECRET) {
     throw new Error("JWT_SECRET is missing from server/.env");
 }
 
-// Your deployed website address(es), set on the host as FRONTEND_URL.
-// Several addresses can be separated with commas, for example:
-//   FRONTEND_URL=https://mt-cafe.vercel.app,https://www.mtcafe.com
-const deployedOrigins = String(process.env.FRONTEND_URL || "")
-    .split(",")
-    .map((origin) => origin.trim().replace(/\/+$/, ""))
-    .filter(Boolean);
-
 const allowedOrigins = [
     "http://localhost:3000",
     "http://localhost:3002",
     "http://localhost:5173",
     "http://127.0.0.1:3000",
     "http://127.0.0.1:3002",
-    "http://127.0.0.1:5173",
-    ...deployedOrigins
+    "http://127.0.0.1:5173"
 ];
 
 app.use(cors({
@@ -1845,6 +1836,74 @@ app.put(
 
 
 // ==========================================
+// CUSTOMER DELIVERY DETAILS (saved phone + address)
+// Paste into server.js right after the "CUSTOMER PROFILE - UPDATE PROFILE"
+// route. Uses the same authenticateCustomer and db as your other routes.
+// ==========================================
+
+const toDeliveryJson = (row) => ({
+    phone: row.phone || "",
+    building: row.address_building || "",
+    street: row.address_street || "",
+    barangay: row.address_barangay || "",
+    landmark: row.address_landmark || ""
+});
+
+app.get("/api/customer/delivery-details", authenticateCustomer, async (req, res) => {
+    try {
+        const [rows] = await db.execute(
+            `SELECT phone, address_building, address_street,
+                    address_barangay, address_landmark
+             FROM users WHERE id = ? LIMIT 1`,
+            [req.userId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Customer account not found." });
+        }
+
+        return res.json({ success: true, details: toDeliveryJson(rows[0]) });
+    } catch (error) {
+        console.error("Get delivery details error:", error);
+        return res.status(500).json({ success: false, message: "Unable to load delivery details." });
+    }
+});
+
+app.put("/api/customer/delivery-details", authenticateCustomer, async (req, res) => {
+    try {
+        const clean = (value, max) => String(value || "").trim().slice(0, max);
+
+        const phone = clean(req.body.phone, 30);
+        const building = clean(req.body.building, 150);
+        const street = clean(req.body.street, 150);
+        const barangay = clean(req.body.barangay, 100);
+        const landmark = clean(req.body.landmark, 200);
+
+        if (phone && !/^[0-9+()\-\s]{7,30}$/.test(phone)) {
+            return res.status(400).json({ success: false, message: "Please enter a valid phone number." });
+        }
+
+        await db.execute(
+            `UPDATE users
+             SET phone = ?, address_building = ?, address_street = ?,
+                 address_barangay = ?, address_landmark = ?,
+                 updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND role = 'customer'`,
+            [phone || null, building || null, street || null,
+             barangay || null, landmark || null, req.userId]
+        );
+
+        return res.json({
+            success: true,
+            details: { phone, building, street, barangay, landmark }
+        });
+    } catch (error) {
+        console.error("Save delivery details error:", error);
+        return res.status(500).json({ success: false, message: "Unable to save delivery details." });
+    }
+});
+
+// ==========================================
 // CUSTOMER NOTIFICATIONS - GET ALL
 // ==========================================
 
@@ -2019,6 +2078,7 @@ app.get(
                     payment_status,
                     order_status,
                     customer_notes,
+                    pickup_time,
                     created_at,
                     updated_at
                 FROM orders
@@ -2089,6 +2149,7 @@ app.get(
                 paymentStatus: order.payment_status,
                 orderStatus: order.order_status,
                 customerNotes: order.customer_notes,
+                pickupTime: order.pickup_time,
                 createdAt: order.created_at,
                 updatedAt: order.updated_at,
                 items: itemsByOrder[order.id] || []
@@ -2135,7 +2196,8 @@ app.post(
                 promoCode,
                 paymentMethod,
                 deliveryAddress,
-                customerNotes
+                customerNotes,
+                pickupTime
             } = req.body;
 
             if (!["delivery", "pickup"].includes(orderType)) {
@@ -2249,6 +2311,27 @@ app.post(
 
             await connection.beginTransaction();
             transactionStarted = true;
+
+            // Scheduled pickup (optional). Empty / "asap" = as soon as possible.
+            let validatedPickupTime = null;
+
+            if (
+                pickupTime !== undefined &&
+                pickupTime !== null &&
+                pickupTime !== "" &&
+                pickupTime !== "asap"
+            ) {
+                if (orderType !== "pickup") {
+                    throw new Error(
+                        "A pickup time can only be chosen for pickup orders."
+                    );
+                }
+
+                validatedPickupTime = await validatePickupSlot(
+                    connection,
+                    pickupTime
+                );
+            }
 
             let subtotal = 0;
             const verifiedItems = [];
@@ -2397,9 +2480,10 @@ app.post(
                     promo_code,
                     payment_method,
                     payment_status,
-                    customer_notes
+                    customer_notes,
+                    pickup_time
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `,
                 [
                     orderNumber,
@@ -2413,7 +2497,8 @@ app.post(
                     discount > 0 ? normalizedPromo : null,
                     paymentMethod,
                     paymentStatus,
-                    cleanNotes || null
+                    cleanNotes || null,
+                    validatedPickupTime
                 ]
             );
 
@@ -2474,7 +2559,8 @@ io.emit("newOrder", {
     orderType,
     paymentMethod,
     paymentStatus,
-    orderStatus: "pending"
+    orderStatus: "pending",
+    pickupTime: validatedPickupTime
 });
 
             return res.status(201).json({
@@ -2489,6 +2575,7 @@ io.emit("newOrder", {
                         ? cleanAddress
                         : null,
                     customerNotes: cleanNotes || null,
+                    pickupTime: validatedPickupTime,
                     paymentMethod,
                     paymentStatus,
                     subtotal,
@@ -2520,6 +2607,459 @@ io.emit("newOrder", {
         }
     }
 );
+
+// ==========================================
+// ESTIMATED WAIT TIME + SCHEDULED PICKUP
+//
+// Routes added here:
+//   GET /api/wait-estimate[?orderId=123]   public   estimated wait
+//   GET /api/pickup-slots                  public   open pickup slots
+//   GET /api/staff/wait-settings           admin    read wait numbers
+//   PUT /api/staff/wait-settings           admin    change wait numbers
+//
+// Wait formula:
+//   minutes = min(max, base + queuedItems * perItem + (busy ? busyExtra : 0))
+//
+// Pickup slots: every 15 minutes, today and tomorrow, inside opening
+// hours, starting after the current wait. Each slot holds a limited
+// number of orders. Times are stored as text with the Philippine offset
+// (for example 2026-12-02T15:30:00+08:00) so the server's own timezone
+// never changes them.
+// ==========================================
+
+await db.execute(
+    `
+    CREATE TABLE IF NOT EXISTS app_settings (
+        setting_key VARCHAR(50) PRIMARY KEY,
+        setting_value TEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ON UPDATE CURRENT_TIMESTAMP
+    )
+    `
+).catch((error) => {
+    console.error("Could not create app_settings table:", error.message);
+});
+
+// Add orders.pickup_time once (NULL = "as soon as possible").
+try {
+    const [pickupColumns] = await db.execute(
+        `
+        SELECT COLUMN_NAME
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+        AND TABLE_NAME = 'orders'
+        AND COLUMN_NAME = 'pickup_time'
+        LIMIT 1
+        `
+    );
+
+    if (pickupColumns.length === 0) {
+        await db.execute(
+            "ALTER TABLE orders ADD COLUMN pickup_time VARCHAR(25) NULL"
+        );
+        await db.execute(
+            "CREATE INDEX idx_orders_pickup_time ON orders (pickup_time)"
+        );
+        console.log("Added orders.pickup_time column.");
+    }
+} catch (error) {
+    console.error("Could not add orders.pickup_time:", error.message);
+}
+
+// ---------- wait settings ----------
+
+const DEFAULT_WAIT_SETTINGS = {
+    baseMinutes: 5,
+    perItemMinutes: 2,
+    maxMinutes: 60,
+    busyMode: false,
+    busyExtraMinutes: 10
+};
+
+const wholeNumberInRange = (value, min, max) => {
+    const number = Number(value);
+
+    return Number.isInteger(number) && number >= min && number <= max
+        ? number
+        : null;
+};
+
+// Returns { value } when valid, or { error } with a message for the admin.
+const validateWaitSettings = (input) => {
+    const baseMinutes = wholeNumberInRange(input?.baseMinutes, 0, 120);
+    const perItemMinutes = wholeNumberInRange(input?.perItemMinutes, 0, 30);
+    const maxMinutes = wholeNumberInRange(input?.maxMinutes, 5, 240);
+    const busyExtraMinutes = wholeNumberInRange(input?.busyExtraMinutes, 0, 120);
+
+    if (baseMinutes === null) {
+        return { error: "Base minutes must be a whole number from 0 to 120." };
+    }
+    if (perItemMinutes === null) {
+        return { error: "Minutes per drink must be a whole number from 0 to 30." };
+    }
+    if (maxMinutes === null) {
+        return { error: "Maximum wait must be a whole number from 5 to 240." };
+    }
+    if (busyExtraMinutes === null) {
+        return { error: "Busy-mode extra must be a whole number from 0 to 120." };
+    }
+    if (typeof input.busyMode !== "boolean") {
+        return { error: "Busy mode must be on or off." };
+    }
+    if (maxMinutes < baseMinutes) {
+        return { error: "Maximum wait cannot be lower than the base minutes." };
+    }
+
+    return {
+        value: {
+            baseMinutes,
+            perItemMinutes,
+            maxMinutes,
+            busyMode: input.busyMode,
+            busyExtraMinutes
+        }
+    };
+};
+
+const loadWaitSettings = async () => {
+    try {
+        const [rows] = await db.execute(
+            `
+            SELECT setting_value
+            FROM app_settings
+            WHERE setting_key = 'wait_time'
+            LIMIT 1
+            `
+        );
+
+        if (rows.length === 0) return { ...DEFAULT_WAIT_SETTINGS };
+
+        const result = validateWaitSettings({
+            ...DEFAULT_WAIT_SETTINGS,
+            ...JSON.parse(rows[0].setting_value)
+        });
+
+        return result.value || { ...DEFAULT_WAIT_SETTINGS };
+    } catch (error) {
+        console.error("Load wait settings error:", error);
+        return { ...DEFAULT_WAIT_SETTINGS };
+    }
+};
+
+// ---------- Philippine time helpers (UTC+8, no daylight saving) ----------
+
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const pad2 = (number) => String(number).padStart(2, "0");
+
+const manilaParts = (ms) => {
+    const date = new Date(ms + MANILA_OFFSET_MS);
+
+    return {
+        y: date.getUTCFullYear(),
+        m: date.getUTCMonth() + 1,
+        d: date.getUTCDate(),
+        h: date.getUTCHours(),
+        min: date.getUTCMinutes(),
+        dow: date.getUTCDay()
+    };
+};
+
+const toManilaIso = (y, m, d, h, min) =>
+    `${y}-${pad2(m)}-${pad2(d)}T${pad2(h)}:${pad2(min)}:00+08:00`;
+
+const manilaIsoFromMs = (ms) => {
+    const p = manilaParts(ms);
+    return toManilaIso(p.y, p.m, p.d, p.h, p.min);
+};
+
+const formatClock = (minuteOfDay) => {
+    const hour = Math.floor(minuteOfDay / 60);
+    const minute = minuteOfDay % 60;
+
+    return `${hour % 12 === 0 ? 12 : hour % 12}:${pad2(minute)} ${
+        hour >= 12 ? "PM" : "AM"
+    }`;
+};
+
+// ---------- wait estimate ----------
+
+// Orders scheduled further than this far ahead do not make today's
+// "as soon as possible" wait longer.
+const SCHEDULED_COUNTS_WITHIN_MIN = 30;
+
+const computeWait = async (orderId = null) => {
+    const settings = await loadWaitSettings();
+
+    const params = [
+        manilaIsoFromMs(Date.now() + SCHEDULED_COUNTS_WITHIN_MIN * 60000)
+    ];
+
+    let aheadClause = "";
+
+    if (orderId) {
+        aheadClause = "AND o.id < ?";
+        params.push(orderId);
+    }
+
+    const [rows] = await db.execute(
+        `
+        SELECT
+            COUNT(DISTINCT o.id) AS queued_orders,
+            COALESCE(SUM(oi.quantity), 0) AS queued_items
+        FROM orders o
+        LEFT JOIN order_items oi ON oi.order_id = o.id
+        WHERE o.order_status IN ('pending', 'confirmed', 'preparing')
+        AND (o.pickup_time IS NULL OR o.pickup_time <= ?)
+        ${aheadClause}
+        `,
+        params
+    );
+
+    const queuedOrders = Number(rows[0].queued_orders);
+    const queuedItems = Number(rows[0].queued_items);
+
+    const minutes = Math.min(
+        settings.maxMinutes,
+        settings.baseMinutes +
+            queuedItems * settings.perItemMinutes +
+            (settings.busyMode ? settings.busyExtraMinutes : 0)
+    );
+
+    return {
+        minutes,
+        queuedOrders,
+        queuedItems,
+        busyMode: settings.busyMode
+    };
+};
+
+// PUBLIC: estimate for a new order, or for one order (counts orders ahead).
+app.get("/api/wait-estimate", async (req, res) => {
+    try {
+        const orderId = Number(req.query.orderId);
+        const hasOrderId = Number.isSafeInteger(orderId) && orderId > 0;
+
+        const wait = await computeWait(hasOrderId ? orderId : null);
+
+        return res.json({ success: true, ...wait });
+    } catch (error) {
+        console.error("Wait estimate error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to estimate the wait time."
+        });
+    }
+});
+
+// ADMIN: read the numbers
+app.get(
+    "/api/staff/wait-settings",
+    authenticateCustomer,
+    authenticateStaff,
+    authenticateAdmin,
+    async (req, res) => {
+        return res.json({
+            success: true,
+            settings: await loadWaitSettings()
+        });
+    }
+);
+
+// ADMIN: change the numbers
+app.put(
+    "/api/staff/wait-settings",
+    authenticateCustomer,
+    authenticateStaff,
+    authenticateAdmin,
+    async (req, res) => {
+        try {
+            const result = validateWaitSettings(req.body);
+
+            if (result.error) {
+                return res.status(400).json({
+                    success: false,
+                    message: result.error
+                });
+            }
+
+            await db.execute(
+                `
+                INSERT INTO app_settings (setting_key, setting_value)
+                VALUES ('wait_time', ?)
+                ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)
+                `,
+                [JSON.stringify(result.value)]
+            );
+
+            return res.json({
+                success: true,
+                message: "Wait time settings saved.",
+                settings: result.value
+            });
+        } catch (error) {
+            console.error("Save wait settings error:", error);
+
+            return res.status(500).json({
+                success: false,
+                message: "Unable to save the wait time settings."
+            });
+        }
+    }
+);
+
+// ---------- scheduled pickup ----------
+
+// Opening hours by day (0 = Sunday), 24-hour time. Keep in sync with the
+// hours shown on the website until they live in AdminSettings.
+const OPENING_HOURS = {
+    0: [9, 18],
+    1: [7, 20],
+    2: [7, 20],
+    3: [7, 20],
+    4: [7, 20],
+    5: [7, 20],
+    6: [8, 21]
+};
+
+const PICKUP_SLOT_MINUTES = 15;
+const PICKUP_SLOT_CAPACITY = Number(process.env.PICKUP_SLOT_CAPACITY || 5);
+const LAST_PICKUP_BEFORE_CLOSE_MIN = 30;
+const PICKUP_DAYS_AHEAD = 1; // today + tomorrow
+
+const buildPickupSlots = async (executor = db) => {
+    const nowMs = Date.now();
+    const wait = await computeWait();
+
+    const [booked] = await executor.execute(
+        `
+        SELECT pickup_time, COUNT(*) AS total
+        FROM orders
+        WHERE pickup_time IS NOT NULL
+        AND pickup_time >= ?
+        AND order_status NOT IN ('cancelled', 'canceled')
+        GROUP BY pickup_time
+        `,
+        [manilaIsoFromMs(nowMs)]
+    );
+
+    const bookedBySlot = new Map(
+        booked.map((row) => [row.pickup_time, Number(row.total)])
+    );
+
+    const days = [];
+
+    for (let offset = 0; offset <= PICKUP_DAYS_AHEAD; offset++) {
+        const p = manilaParts(nowMs + offset * 24 * 60 * 60 * 1000);
+        const hours = OPENING_HOURS[p.dow];
+        const slots = [];
+
+        if (hours) {
+            const openMinute = hours[0] * 60;
+            const lastMinute =
+                hours[1] * 60 - LAST_PICKUP_BEFORE_CLOSE_MIN;
+
+            let startMinute = openMinute;
+
+            if (offset === 0) {
+                // Earliest slot = now + current wait, rounded up.
+                const earliest =
+                    Math.ceil(
+                        (p.h * 60 + p.min + wait.minutes) /
+                            PICKUP_SLOT_MINUTES
+                    ) * PICKUP_SLOT_MINUTES;
+
+                startMinute = Math.max(openMinute, earliest);
+            }
+
+            for (
+                let minute = startMinute;
+                minute <= lastMinute;
+                minute += PICKUP_SLOT_MINUTES
+            ) {
+                const time = toManilaIso(
+                    p.y,
+                    p.m,
+                    p.d,
+                    Math.floor(minute / 60),
+                    minute % 60
+                );
+
+                slots.push({
+                    time,
+                    label: formatClock(minute),
+                    remaining: Math.max(
+                        0,
+                        PICKUP_SLOT_CAPACITY - (bookedBySlot.get(time) || 0)
+                    )
+                });
+            }
+        }
+
+        days.push({
+            date: `${p.y}-${pad2(p.m)}-${pad2(p.d)}`,
+            label:
+                offset === 0
+                    ? "Today"
+                    : offset === 1
+                        ? "Tomorrow"
+                        : `${p.y}-${pad2(p.m)}-${pad2(p.d)}`,
+            slots
+        });
+    }
+
+    return {
+        days,
+        capacity: PICKUP_SLOT_CAPACITY,
+        waitMinutes: wait.minutes
+    };
+};
+
+// Used by checkout. Throws a customer-friendly Error if the slot is not
+// a real, open slot. Returns the exact stored value when it is fine.
+const validatePickupSlot = async (executor, requested) => {
+    const requestedTime = String(requested).trim();
+
+    if (requestedTime.length > 30) {
+        throw new Error("Invalid pickup time.");
+    }
+
+    const { days } = await buildPickupSlots(executor);
+
+    for (const day of days) {
+        const slot = day.slots.find((item) => item.time === requestedTime);
+
+        if (slot) {
+            if (slot.remaining <= 0) {
+                throw new Error(
+                    `The ${slot.label} pickup slot is full. Please choose another time.`
+                );
+            }
+
+            return slot.time;
+        }
+    }
+
+    throw new Error(
+        "That pickup time is no longer available. Please choose another time."
+    );
+};
+
+// PUBLIC: open pickup slots
+app.get("/api/pickup-slots", async (req, res) => {
+    try {
+        const result = await buildPickupSlots();
+
+        return res.json({ success: true, ...result });
+    } catch (error) {
+        console.error("Pickup slots error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load pickup times."
+        });
+    }
+});
 
 // ==========================================
 // CATEGORIES - GET ALL CATEGORIES
@@ -4094,6 +4634,7 @@ app.get(
                     o.payment_status,
                     o.order_status,
                     o.customer_notes,
+                    o.pickup_time,
                     o.accepted_by,
                     o.ready_by,
                     o.completed_by,
@@ -4192,6 +4733,7 @@ app.get(
                 status: order.order_status,
 
                 customerNotes: order.customer_notes,
+                pickupTime: order.pickup_time,
 
                 acceptedBy: order.accepted_by,
                 readyBy: order.ready_by,

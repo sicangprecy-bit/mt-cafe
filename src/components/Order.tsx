@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDialog } from "./ConfirmDialog";
 import { useCart } from "../CartContext";
 import {
@@ -22,6 +22,18 @@ import { QRCodeSVG } from "qrcode.react";
 
 import CustomerOrderTracker from "./CustomerOrderTracker";
 import useIsMobile from "./useIsMobile";
+import WaitEstimate from "./WaitEstimate";
+import PickupScheduler from "./PickupScheduler";
+import { API_ORIGIN } from "../config";
+import {
+  DeliveryDetailsCard,
+  EMPTY_DELIVERY,
+  formatDeliveryAddress,
+  isDeliveryComplete,
+  loadDeliveryDetails,
+  saveDeliveryDetails,
+  type DeliveryInfo,
+} from "./DeliveryDetails";
 
 export default function Order() {
   const { notify, dialog } = useDialog();
@@ -32,6 +44,7 @@ export default function Order() {
     decreaseQty,
     subtotal,
     clearCart,
+    clearSavedCart,
     itemCount,
   } = useCart();
 
@@ -43,13 +56,36 @@ export default function Order() {
     "delivery"
   );
 
+  // PICKUP TIME (null = as soon as possible)
+  const [pickupTime, setPickupTime] = useState<string | null>(null);
+
   // PAYMENT METHOD
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "gcash">(
     "cash"
   );
 
   // DELIVERY DETAILS
-  const [deliveryAddress, setDeliveryAddress] = useState("");
+  // Saved phone + address from the customer's profile (auto-filled).
+  const [details, setDetails] = useState<DeliveryInfo>(EMPTY_DELIVERY);
+  const [detailsLoading, setDetailsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    loadDeliveryDetails()
+      .then((saved) => {
+        if (!cancelled) setDetails(saved);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setDetailsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const [customerNotes, setCustomerNotes] = useState("");
 
   // DELIVERY FEE
@@ -113,8 +149,8 @@ export default function Order() {
     setOrderType(type);
     setPromoError("");
 
-    if (type === "pickup") {
-      setDeliveryAddress("");
+    if (type === "delivery") {
+      setPickupTime(null);
     }
 
     if (discount > 0) {
@@ -140,12 +176,20 @@ export default function Order() {
     }
 
     // VALIDATE DELIVERY ADDRESS
-    if (orderType === "delivery" && !deliveryAddress.trim()) {
-      void notify({ title: "Delivery address needed", message: "Please enter your delivery address.", tone: "warning" });
+    if (orderType === "delivery" && !isDeliveryComplete(details)) {
+      void notify({
+        title: "Delivery details needed",
+        message:
+          "Please add your phone number, building or street, and barangay.",
+        tone: "warning",
+      });
       return;
     }
 
-    if (deliveryAddress.trim().length > 500) {
+    const deliveryAddress =
+      orderType === "delivery" ? formatDeliveryAddress(details) : "";
+
+    if (deliveryAddress.length > 500) {
       void notify({ title: "Address too long", message: "Please shorten your delivery address.", tone: "warning" });
       return;
     }
@@ -159,8 +203,17 @@ export default function Order() {
     setShowLoading(true);
 
     try {
+      // Keep the profile in sync with what was used for this order.
+      if (orderType === "delivery") {
+        try {
+          await saveDeliveryDetails(details);
+        } catch {
+          // Do not block the order if saving the profile fails.
+        }
+      }
+
       const response = await fetch(
-        "http://localhost:5000/api/customer/orders",
+        `${API_ORIGIN}/api/customer/orders`,
         {
           method: "POST",
           headers: {
@@ -173,6 +226,7 @@ export default function Order() {
             deliveryAddress,
             customerNotes,
             promoCode: promoCode.trim(),
+            pickupTime: orderType === "pickup" ? pickupTime : null,
             items: cart.map((item) => ({
               id: item.id,
               quantity: item.quantity,
@@ -197,6 +251,9 @@ export default function Order() {
 
       setOrderSubmitted(true);
       setShowSuccess(true);
+
+      // The order is placed, so the saved cart must not come back.
+      clearSavedCart();
 
       playTing();
 
@@ -613,18 +670,10 @@ export default function Order() {
 
                 {orderType === "delivery" && (
                   <div className="mt-4">
-                    <label className="text-sm font-bold flex items-center gap-2 mb-2">
-                      <MapPin size={16} />
-                      Delivery Address
-                    </label>
-
-                    <textarea
-                      value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="Barangay, street, nearby landmark..."
-                      rows={3}
-                      maxLength={500}
-                      className="w-full border border-gray-200 bg-gray-50 p-3 rounded-2xl text-base outline-none focus:border-black resize-none"
+                    <DeliveryDetailsCard
+                      value={details}
+                      onChange={setDetails}
+                      loading={detailsLoading}
                     />
                   </div>
                 )}
@@ -1001,37 +1050,24 @@ export default function Order() {
                   </div>
                 </div>
 
-                {/* DELIVERY ADDRESS */}
-                <AnimatePresence>
-                  {orderType === "delivery" && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="overflow-hidden mb-6"
-                    >
-                      <label className="text-sm font-bold flex items-center gap-2 mb-2">
-                        <MapPin size={16} />
-                        Delivery Address
-                      </label>
+                {/* DELIVERY DETAILS */}
+                {orderType === "delivery" && (
+                  <div className="mb-6">
+                    <DeliveryDetailsCard
+                      value={details}
+                      onChange={setDetails}
+                      loading={detailsLoading}
+                    />
+                  </div>
+                )}
 
-                      <textarea
-                        value={deliveryAddress}
-                        onChange={(e) =>
-                          setDeliveryAddress(e.target.value)
-                        }
-                        placeholder="Enter your complete delivery address..."
-                        rows={3}
-                        maxLength={500}
-                        className="w-full border border-gray-200 p-3 rounded-xl text-sm outline-none focus:border-black resize-none"
-                      />
-
-                      <p className="text-xs text-gray-400 mt-1">
-                        Please include your barangay, street, and nearby landmark.
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {/* PICKUP TIME */}
+                {orderType === "pickup" && (
+                  <PickupScheduler
+                    value={pickupTime}
+                    onChange={setPickupTime}
+                  />
+                )}
 
                 {/* CUSTOMER NOTES */}
                 <div className="mb-6">
@@ -1260,6 +1296,13 @@ export default function Order() {
                       : "Please pay at the counter when you collect your order."
                     : "Your selected GCash QR is currently a sample for demonstration only."}
                 </p>
+
+                {/* ESTIMATED WAIT (not shown for a scheduled pickup) */}
+                {!(orderType === "pickup" && pickupTime) && (
+                  <div className="mt-5">
+                    <WaitEstimate />
+                  </div>
+                )}
 
                 {/* PLACE ORDER */}
                 <button

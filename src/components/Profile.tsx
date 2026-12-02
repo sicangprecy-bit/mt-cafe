@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { SavedAddressSection } from "./DeliveryDetails";
 
 // ==========================================
 // TYPES
@@ -836,6 +837,10 @@ export default function Profile() {
 
             </form>
           </div>
+
+          {/* SAVED DELIVERY ADDRESS + PHONE */}
+
+          <SavedAddressSection />
         </div>
       </div>
 

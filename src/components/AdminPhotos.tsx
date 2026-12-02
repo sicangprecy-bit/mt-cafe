@@ -3,14 +3,20 @@ import { useDialog } from "./ConfirmDialog";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
+  AlertCircle,
+  RefreshCw,
   Loader2,
   Trash2,
   Camera,
+  CalendarDays,
+  Users,
   ExternalLink,
   Search,
 } from "lucide-react";
+import AdminShell from "./AdminShell";
+import { API_ORIGIN } from "../config";
 
-const API_URL = "http://localhost:5000";
+const API_URL = API_ORIGIN;
 
 type WallPhoto = {
   id: number;
@@ -103,14 +109,19 @@ export default function AdminPhotos() {
       photo.caption.toLowerCase().includes(term)
   );
 
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const thisWeek = photos.filter(
+    (photo) => new Date(photo.createdAt).getTime() >= weekAgo
+  ).length;
+
   return (
-    <div className="min-h-screen bg-[#f7f7f7]">
-      <header className="bg-white border-b border-gray-200 px-5 md:px-9 py-5">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+    <AdminShell>
+      <header className="admin-hero">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <Link
               to="/admin"
-              className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-black mb-3"
+              className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-black mb-3 admin-back"
             >
               <ArrowLeft size={16} />
               Back to Dashboard
@@ -125,122 +136,161 @@ export default function AdminPhotos() {
             </p>
           </div>
 
-          <Link
-            to="/memories"
-            className="flex items-center gap-2 border border-gray-200 bg-white px-4 py-3 rounded-xl text-sm font-bold hover:bg-gray-50 transition"
-          >
-            <ExternalLink size={17} />
-            <span className="hidden sm:inline">View Wall</span>
-          </Link>
+          <div className="flex gap-3">
+            <Link
+              to="/memories"
+              className="inline-flex items-center justify-center gap-2 border border-gray-200 bg-white px-5 py-3 rounded-xl text-sm font-semibold hover:bg-gray-50"
+            >
+              <ExternalLink size={16} />
+              View Wall
+            </Link>
+
+            <button
+              onClick={loadPhotos}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 bg-black text-white px-5 py-3 rounded-xl text-sm font-semibold hover:bg-gray-800 disabled:opacity-50"
+            >
+              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              Refresh
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto p-5 md:p-9">
         {error && (
-          <div className="mb-5 p-4 rounded-xl bg-red-50 text-red-700 text-sm">
+          <div className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            <AlertCircle size={18} className="mt-0.5 shrink-0" />
             {error}
           </div>
         )}
 
         {message && (
-          <div className="mb-5 p-4 rounded-xl bg-green-50 text-green-700 text-sm">
+          <div className="mb-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
             {message}
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-7">
-          <div className="bg-white rounded-2xl border border-gray-200 p-5">
-            <p className="text-sm text-gray-500">Photos on the Wall</p>
-            <h2 className="text-3xl font-black mt-2">{photos.length}</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-7">
+          <div className="bg-white border border-gray-200 rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-500">Photos on the Wall</p>
+              <Camera className="text-gray-500" size={21} />
+            </div>
+            <p className="text-3xl font-black mt-3">{photos.length}</p>
           </div>
 
-          <div className="bg-white rounded-2xl border border-gray-200 p-5">
-            <p className="text-sm text-gray-500">Customers Posting</p>
-            <h2 className="text-3xl font-black mt-2">
+          <div className="bg-white border border-gray-200 rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-500">Customers Posting</p>
+              <Users className="text-green-600" size={21} />
+            </div>
+            <p className="text-3xl font-black mt-3">
               {new Set(photos.map((p) => p.userId)).size}
-            </h2>
-          </div>
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-2xl p-4 mb-6">
-          <div className="relative">
-            <Search
-              size={18}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by customer name or caption..."
-              className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-3 outline-none focus:border-black"
-            />
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="py-20 flex justify-center">
-            <Loader2 className="animate-spin" size={32} />
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="bg-white border border-gray-200 rounded-2xl p-12 text-center">
-            <Camera size={40} className="mx-auto text-gray-300 mb-4" />
-            <h3 className="font-bold text-lg">No photos found</h3>
-            <p className="text-sm text-gray-500 mt-2">
-              Photos customers post will show up here.
             </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5">
-            {filtered.map((photo) => (
-              <div
-                key={photo.id}
-                className="bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col"
-              >
-                <div className="aspect-[46/62] bg-gray-100">
-                  <img
-                    src={`${API_URL}${photo.imageUrl}`}
-                    alt={photo.caption || "Customer photo"}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
 
-                <div className="p-3 flex-1 flex flex-col">
-                  <p className="text-sm font-bold text-gray-900 truncate">
-                    {photo.caption || "No caption"}
-                  </p>
-
-                  <p className="text-xs text-gray-500 mt-1">
-                    by {photo.ownerName} (ID {photo.userId})
-                  </p>
-
-                  <p className="text-xs text-gray-400 mt-0.5">
-                    {new Date(photo.createdAt).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })}
-                  </p>
-
-                  <button
-                    onClick={() => removePhoto(photo)}
-                    disabled={deletingId === photo.id}
-                    className="mt-3 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-60"
-                  >
-                    {deletingId === photo.id ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <Trash2 size={15} />
-                    )}
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
+          <div className="bg-white border border-gray-200 rounded-2xl p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-gray-500">Posted This Week</p>
+              <CalendarDays className="text-gray-500" size={21} />
+            </div>
+            <p className="text-3xl font-black mt-3">{thisWeek}</p>
           </div>
-        )}
+        </div>
+
+        <section className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
+          <div className="p-5 md:p-6 border-b border-gray-100">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 className="font-bold text-lg">Memory Wall Photos</h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  {filtered.length} photo{filtered.length === 1 ? "" : "s"}{" "}
+                  found
+                </p>
+              </div>
+
+              <div className="relative">
+                <Search
+                  size={18}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search customer name or caption..."
+                  className="w-full md:w-72 pl-10 pr-4 py-3 border border-gray-200 rounded-xl text-sm outline-none focus:border-black"
+                />
+              </div>
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="py-16 text-center text-gray-500">
+              <RefreshCw size={25} className="animate-spin mx-auto mb-3" />
+              Loading photos...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="py-16 text-center">
+              <Camera size={35} className="mx-auto text-gray-300 mb-3" />
+              <h3 className="font-bold text-gray-800">No photos found</h3>
+              <p className="text-sm text-gray-500 mt-1">
+                Photos customers post will show up here.
+              </p>
+            </div>
+          ) : (
+            <div className="p-5 md:p-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-5">
+              {filtered.map((photo) => (
+                <div
+                  key={photo.id}
+                  className="bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col"
+                >
+                  <div className="aspect-[46/62] bg-gray-100">
+                    <img
+                      src={`${API_URL}${photo.imageUrl}`}
+                      alt={photo.caption || "Customer photo"}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </div>
+
+                  <div className="p-3 flex-1 flex flex-col">
+                    <p className="text-sm font-bold text-gray-900 truncate">
+                      {photo.caption || "No caption"}
+                    </p>
+
+                    <p className="text-xs text-gray-500 mt-1">
+                      by {photo.ownerName} (ID {photo.userId})
+                    </p>
+
+                    <p className="text-xs text-gray-400 mt-0.5">
+                      {new Date(photo.createdAt).toLocaleDateString("en-PH", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                    </p>
+
+                    <button
+                      onClick={() => removePhoto(photo)}
+                      disabled={deletingId === photo.id}
+                      className="mt-3 flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold bg-red-50 text-red-600 hover:bg-red-100 disabled:opacity-60"
+                    >
+                      {deletingId === photo.id ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Trash2 size={15} />
+                      )}
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </main>
       {dialog}
-    </div>
+    </AdminShell>
   );
 }
