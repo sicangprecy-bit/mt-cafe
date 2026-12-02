@@ -177,7 +177,7 @@ export default function Profile() {
 
       try {
         const response = await fetch(
-          `${API_URL}/api/customer/profile`,
+          `${API_URL}/customer/profile`,
           {
             method: "GET",
             headers: {
@@ -303,7 +303,7 @@ export default function Profile() {
 
     try {
       const response = await fetch(
-        `${API_URL}/api/customer/profile`,
+        `${API_URL}/customer/profile`,
         {
           method: "PUT",
           headers: {
