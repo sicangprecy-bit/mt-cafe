@@ -445,7 +445,6 @@ const emitCustomerNotification = (userId, notification) => {
 // ==========================================
 // EMAIL OTP
 // ==========================================
-
 const sendOTPEmail = async (
     email,
     otp,
@@ -467,42 +466,78 @@ const sendOTPEmail = async (
         description = "Use this code to verify your email before changing your password.";
     }
 
-    await transporter.sendMail({
-        from: `"M&T Cafe" <${process.env.EMAIL_USER}>`,
-        to: email,
-        subject,
-        text: `${heading}
+    const text = `${heading}
 
 Your verification code is ${otp}.
 
-This code expires in 5 minutes. Do not share this code with anyone.`,
-        html: `
-            <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 30px; border: 1px solid #eeeeee; border-radius: 14px;">
-                <h2 style="color: #171717;">M&T Cafe</h2>
-                <h3>${heading}</h3>
-                <p>${description}</p>
+This code expires in 5 minutes. Do not share this code with anyone.`;
 
-                <div style="background: #f5f5f5; padding: 20px; text-align: center; border-radius: 10px; margin: 25px 0;">
-                    <h1 style="letter-spacing: 10px; color: #171717;">
-                        ${otp}
-                    </h1>
-                </div>
+    const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 520px; margin: auto; padding: 30px; border: 1px solid #eeeeee; border-radius: 14px;">
+            <h2 style="color: #171717;">M&T Cafe</h2>
+            <h3>${heading}</h3>
+            <p>${description}</p>
 
-                <p>This code expires in <strong>5 minutes</strong>.</p>
-
-                <p style="color: #777777; font-size: 13px;">
-                    If you did not request this code, you can ignore this email.
-                    Never share your verification code with anyone.
-                </p>
-
-                <hr style="border: none; border-top: 1px solid #eeeeee; margin-top: 25px;" />
-
-                <p style="font-size: 12px; color: #999999;">
-                    © 2026 M&T Cafe. All rights reserved.
-                </p>
+            <div style="background: #f5f5f5; padding: 20px; text-align: center; border-radius: 10px; margin: 25px 0;">
+                <h1 style="letter-spacing: 10px; color: #171717;">
+                    ${otp}
+                </h1>
             </div>
-        `
+
+            <p>This code expires in <strong>5 minutes</strong>.</p>
+
+            <p style="color: #777777; font-size: 13px;">
+                If you did not request this code, you can ignore this email.
+                Never share your verification code with anyone.
+            </p>
+
+            <hr style="border: none; border-top: 1px solid #eeeeee; margin-top: 25px;" />
+
+            <p style="font-size: 12px; color: #999999;">
+                © 2026 M&T Cafe. All rights reserved.
+            </p>
+        </div>
+    `;
+
+    const scriptUrl = process.env.GOOGLE_SCRIPT_URL;
+    const secret = process.env.GOOGLE_SCRIPT_SECRET;
+
+    if (!scriptUrl || !secret) {
+        throw new Error("Google Apps Script email settings are missing.");
+    }
+
+    const response = await fetch(scriptUrl, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            secret,
+            email,
+            subject,
+            text,
+            html
+        }),
+        signal: AbortSignal.timeout(15000)
     });
+
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+        result = JSON.parse(responseText);
+    } catch {
+        throw new Error("Google Apps Script returned an invalid response.");
+    }
+
+    if (!response.ok || !result.success) {
+        throw new Error(
+            result.message || `Email service failed (${response.status}).`
+        );
+    }
+
+    console.log(`OTP email sent successfully to ${email}`);
 };
 
 // ==========================================
