@@ -516,10 +516,10 @@ const CSS = String.raw`
 .ad-group{font-size:.65rem;letter-spacing:.14em;text-transform:uppercase;color:#55555d;padding:.9rem .7rem .35rem;font-weight:700}
 .ad-link{position:relative;display:block;border-radius:.9rem;color:#a1a1aa;margin:.1rem 0;transition:color .2s,transform .2s}
 .ad-link:hover{color:#fff;transform:translateX(3px)}
-.ad-link.active{color:#000}
+.ad-link.active{color:#fff}
 .ad-link:hover:not(.active) .ad-link-inner{background:rgba(255,255,255,.07)}
 .ad-link-inner{position:relative;z-index:1;display:flex;align-items:center;gap:.75rem;padding:.68rem .85rem;border-radius:.9rem;font-size:.9rem;font-weight:600;transition:background .2s}
-.ad-pill{position:absolute;inset:0;border-radius:.9rem;background:#fff;box-shadow:0 8px 24px -8px rgba(255,255,255,.35)}
+.ad-pill{position:absolute;inset:0;border-radius:.9rem;background:#000;box-shadow:0 8px 24px -8px rgba(0,0,0,.35)}
 .ad-badge{margin-left:auto;min-width:1.35rem;height:1.35rem;padding:0 .4rem;border-radius:999px;font-size:.68rem;font-weight:800;display:flex;align-items:center;justify-content:center;
   background:#fff;color:#000;animation:adPulse 2.4s ease-in-out infinite}
 .ad-link.active .ad-badge{background:#000;color:#fff}
