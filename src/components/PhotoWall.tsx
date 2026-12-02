@@ -335,7 +335,7 @@ function UploadModal({
 
       onUploaded({
         ...data.photo,
-        imageUrl: `${API_URL}${data.photo.imageUrl}`,
+        imageUrl: `${API_ORIGIN}${data.photo.imageUrl}`,
         isNew: true,
       });
     } catch (err) {
@@ -686,7 +686,7 @@ export default function PhotoWall() {
       setPhotos(
         (data.photos as WallPhoto[]).map((p) => ({
           ...p,
-          imageUrl: `${API_URL}${p.imageUrl}`,
+          imageUrl: `${API_ORIGIN}${p.imageUrl}`,
         }))
       );
     } catch (err) {
