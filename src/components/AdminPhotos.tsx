@@ -17,6 +17,13 @@ import AdminShell from "./AdminShell";
 import { API_ORIGIN } from "../config";
 
 const API_URL = API_ORIGIN;
+const getPhotoUrl = (url: string) => {
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+
+  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+};
 
 type WallPhoto = {
   id: number;
@@ -247,11 +254,11 @@ export default function AdminPhotos() {
                 >
                   <div className="aspect-[46/62] bg-gray-100">
                     <img
-                      src={`${API_URL}${photo.imageUrl}`}
-                      alt={photo.caption || "Customer photo"}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
+  src={getPhotoUrl(photo.imageUrl)}
+  alt={photo.caption || "Customer photo"}
+  className="w-full h-full object-cover"
+  loading="lazy"
+/>
                   </div>
 
                   <div className="p-3 flex-1 flex flex-col">
