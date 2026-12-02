@@ -9,6 +9,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import { Server } from "socket.io";
+import { v2 as cloudinary } from "cloudinary";
 
 import db from "./config/db.js";
 import adminAuth from "./config/firebaseAdmin.js";
@@ -23,6 +24,12 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({
     path: path.resolve(__dirname, ".env")
+});
+
+cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
 const app = express();
@@ -3193,11 +3200,14 @@ app.post("/api/photos", authenticateCustomer, async (req, res) => {
             });
         }
 
-        const fileName = `${req.userId}-${crypto.randomUUID()}.jpg`;
+        const uploadResult = await cloudinary.uploader.upload(image, {
+    folder: "mt-cafe/photo-wall",
+    resource_type: "image",
+    format: "jpg"
+});
 
-        await fs.promises.writeFile(path.join(PHOTO_DIR, fileName), buffer);
-
-        const imagePath = `/uploads/photos/${fileName}`;
+const imagePath = uploadResult.secure_url;
+const cloudinaryPublicId = uploadResult.public_id;
 
         let insertId;
 
@@ -3212,10 +3222,15 @@ app.post("/api/photos", authenticateCustomer, async (req, res) => {
 
             insertId = result.insertId;
 
-        } catch (insertError) {
-            await fs.promises.unlink(path.join(PHOTO_DIR, fileName)).catch(() => {});
-            throw insertError;
-        }
+      } catch (insertError) {
+    await cloudinary.uploader
+        .destroy(cloudinaryPublicId)
+        .catch((deleteError) => {
+            console.error("Cloudinary cleanup error:", deleteError);
+        });
+
+    throw insertError;
+}
 
         const [[owner]] = await db.execute(
             "SELECT full_name FROM users WHERE id = ? LIMIT 1",
@@ -3291,9 +3306,20 @@ app.delete("/api/photos/:id", authenticateCustomer, async (req, res) => {
 
         await db.execute("DELETE FROM customer_photos WHERE id = ?", [photoId]);
 
-        await fs.promises
-            .unlink(path.join(PHOTO_DIR, path.basename(rows[0].image_path)))
-            .catch(() => {});
+        const imagePath = rows[0].image_path;
+
+if (imagePath && imagePath.includes("res.cloudinary.com")) {
+    const publicId = cloudinary.utils.extractPublicId(imagePath);
+
+    if (publicId) {
+        await cloudinary.uploader.destroy(publicId);
+    }
+} else if (imagePath) {
+    // Clean up older photos stored locally
+    await fs.promises
+        .unlink(path.join(PHOTO_DIR, path.basename(imagePath)))
+        .catch(() => {});
+}
 
         return res.json({
             success: true,
