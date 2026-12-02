@@ -32,6 +32,14 @@ interface StoredUser {
 
 const API_URL = `${API_ORIGIN}/api`;
 
+const getPhotoUrl = (url: string) => {
+  if (url.startsWith("http://") || url.startsWith("https://")) {
+    return url;
+  }
+
+  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+};
+
 
 // Instax Mini photo area is 46 x 62 mm
 const PHOTO_RATIO = 46 / 62;
@@ -335,7 +343,7 @@ function UploadModal({
 
       onUploaded({
         ...data.photo,
-        imageUrl: `${API_ORIGIN}${data.photo.imageUrl}`,
+        imageUrl: getPhotoUrl(data.photo.imageUrl),
         isNew: true,
       });
     } catch (err) {
@@ -686,7 +694,7 @@ export default function PhotoWall() {
       setPhotos(
         (data.photos as WallPhoto[]).map((p) => ({
           ...p,
-          imageUrl: `${API_ORIGIN}${p.imageUrl}`,
+          imageUrl: getPhotoUrl(p.imageUrl),
         }))
       );
     } catch (err) {
