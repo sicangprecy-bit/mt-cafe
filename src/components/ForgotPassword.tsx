@@ -15,6 +15,7 @@ import {
   Loader2,
   CheckCircle2,
 } from "lucide-react";
+
 import { API_ORIGIN } from "../config";
 
 const API_URL = API_ORIGIN;
@@ -27,7 +28,6 @@ interface ApiResponse {
 
 type Step = "email" | "otp" | "password" | "success";
 
-// Read JSON safely and show a useful error if the backend returns HTML.
 async function readResponse(response: Response): Promise<ApiResponse> {
   const responseText = await response.text();
 
@@ -43,7 +43,7 @@ async function readResponse(response: Response): Promise<ApiResponse> {
     });
 
     throw new Error(
-      "The backend returned an HTML page instead of JSON. Check whether your backend is running on port 5000 and whether the API route exists."
+      "The backend returned an invalid response. Please try again later."
     );
   }
 
@@ -174,7 +174,8 @@ export default function ForgotPassword() {
       setStep("password");
 
       setSuccessMessage(
-        data.message || "Verification successful. You can now change your password."
+        data.message ||
+          "Verification successful. You can now change your password."
       );
     } catch (error) {
       console.error("OTP verification error:", error);
@@ -332,18 +333,49 @@ export default function ForgotPassword() {
   // ==========================================
 
   return (
-    <section className="min-h-screen bg-white flex items-center justify-center px-4 py-16">
+    <section className="min-h-screen bg-[#171717] md:bg-white flex items-stretch md:items-center justify-center px-0 py-0 md:px-4 md:py-20 overflow-hidden">
 
-      <div className="w-full max-w-6xl grid md:grid-cols-2 bg-white rounded-3xl overflow-hidden shadow-2xl border border-gray-100">
+      <div className="w-full max-w-6xl flex flex-col md:grid md:grid-cols-2 bg-transparent md:bg-white md:rounded-3xl overflow-hidden md:shadow-2xl md:border md:border-gray-100">
 
-        {/* LEFT SIDE */}
+        {/* PHONE HEADER */}
+
+        <div className="md:hidden relative h-60 shrink-0 overflow-hidden">
+          <img
+            src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/Gemini_Generated_Image_7p7d8s7p7d8s7p7d.jpg"
+            alt="Coffee shop"
+            className="absolute inset-0 w-full h-full object-cover opacity-40"
+          />
+
+          <div className="absolute inset-0 bg-gradient-to-b from-black/30 to-[#171717]" />
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="relative z-10 h-full flex flex-col items-center justify-center text-center text-white px-6 pb-8"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-white text-black flex items-center justify-center mb-3">
+              <Coffee size={28} />
+            </div>
+
+            <h1 className="text-3xl font-black">
+              M&T Cafe
+            </h1>
+
+            <p className="text-xs tracking-[0.3em] uppercase text-gray-300 mt-2">
+              Est. 2023
+            </p>
+          </motion.div>
+        </div>
+
+        {/* LEFT SIDE - IMAGE */}
 
         <div className="hidden md:flex relative items-center justify-center bg-[#171717] p-12 overflow-hidden">
 
           <div className="absolute inset-0 opacity-30">
             <img
-              src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/mt-cafe/photo-wall/esuruiia1yqhoyhbs2i9.jpg"
-              alt="M&T Cafe coffee"
+              src="https://res.cloudinary.com/x4gctqpa/image/upload/f_auto/q_auto/Gemini_Generated_Image_7p7d8s7p7d8s7p7d.jpg"
+              alt="Coffee shop"
               className="w-full h-full object-cover"
             />
           </div>
@@ -363,8 +395,7 @@ export default function ForgotPassword() {
             </h1>
 
             <p className="text-gray-200 text-lg leading-relaxed max-w-sm mx-auto">
-              Every cup tells a story. Enjoy your favorite coffee
-              and make every moment special.
+              Every cup tells a story. Enjoy your favorite coffee and make every moment special.
             </p>
 
             <div className="w-16 h-1 bg-white mx-auto mt-8 rounded-full" />
@@ -375,19 +406,20 @@ export default function ForgotPassword() {
           </motion.div>
         </div>
 
-        {/* RIGHT SIDE */}
+        {/* RIGHT SIDE - PASSWORD FORM */}
 
         <motion.div
           initial={{ opacity: 0, x: 30 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.7 }}
-          className="flex flex-col justify-center px-8 py-14 sm:px-16"
+          className="flex flex-col justify-center flex-1 bg-white rounded-t-[2rem] -mt-8 relative z-10 px-6 pt-8 pb-8 md:flex-none md:bg-transparent md:rounded-none md:mt-0 md:static md:py-14 sm:px-16"
         >
 
           {/* BRAND */}
 
-          <div className="flex items-center gap-2 text-black mb-10">
+          <div className="hidden md:flex items-center gap-2 text-black mb-8">
             <Coffee size={25} />
+
             <span className="font-black text-xl">
               M&T Cafe
             </span>
@@ -395,25 +427,27 @@ export default function ForgotPassword() {
 
           {/* HEADING */}
 
-          <h2 className="text-4xl font-black text-black mb-3">
-            {step === "email"
-              ? "Forgot Password?"
-              : step === "otp"
-                ? "Verify Your Email"
-                : step === "password"
-                  ? "Reset Password"
-                  : "Password Updated!"}
-          </h2>
+          <div className="mb-8">
+            <h2 className="text-3xl md:text-4xl font-black text-black mb-3">
+              {step === "email"
+                ? "Forgot Password?"
+                : step === "otp"
+                  ? "Verify Your Email"
+                  : step === "password"
+                    ? "Reset Password"
+                    : "Password Updated!"}
+            </h2>
 
-          <p className="text-gray-500 mb-8">
-            {step === "email"
-              ? "Enter your registered email address and we'll send you a verification code."
-              : step === "otp"
-                ? "Enter the 6-digit verification code sent to your email."
-                : step === "password"
-                  ? "Create a new password for your M&T Cafe account."
-                  : "Your password has been successfully changed. You can now sign in using your new password."}
-          </p>
+            <p className="text-gray-500">
+              {step === "email"
+                ? "Enter your registered email address and we'll send you a verification code."
+                : step === "otp"
+                  ? "Enter the 6-digit verification code sent to your email."
+                  : step === "password"
+                    ? "Create a new password for your M&T Cafe account."
+                    : "Your password has been successfully changed. You can now sign in using your new password."}
+            </p>
+          </div>
 
           {/* ERROR MESSAGE */}
 
@@ -488,7 +522,7 @@ export default function ForgotPassword() {
           {step === "otp" && (
             <form onSubmit={handleVerifyOtp} className="space-y-5">
 
-              <div className="flex flex-col items-center py-3">
+              <div className="flex flex-col items-center py-5">
                 <div className="w-20 h-20 rounded-full bg-gray-100 flex items-center justify-center mb-5">
                   <ShieldCheck size={38} className="text-black" />
                 </div>
@@ -532,7 +566,7 @@ export default function ForgotPassword() {
                 whileHover={{ scale: loading ? 1 : 1.02 }}
                 whileTap={{ scale: loading ? 1 : 0.98 }}
                 type="submit"
-                disabled={loading}
+                disabled={loading || resending}
                 className="w-full bg-black text-white py-4 rounded-xl font-bold tracking-wide hover:bg-gray-800 transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {loading ? (
@@ -548,14 +582,18 @@ export default function ForgotPassword() {
                 )}
               </motion.button>
 
-              <button
-                type="button"
-                onClick={handleResendOtp}
-                disabled={resending || loading}
-                className="w-full text-sm font-semibold text-black hover:text-gray-500 disabled:opacity-50"
-              >
-                {resending ? "SENDING NEW CODE..." : "Resend Verification Code"}
-              </button>
+              <div className="text-center text-sm text-gray-500">
+                Didn't receive the code?{" "}
+
+                <button
+                  type="button"
+                  onClick={handleResendOtp}
+                  disabled={resending || loading}
+                  className="font-bold text-black hover:text-gray-500 transition disabled:opacity-50"
+                >
+                  {resending ? "SENDING..." : "Resend Code"}
+                </button>
+              </div>
 
               <button
                 type="button"
