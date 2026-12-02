@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useDialog } from "./ConfirmDialog";
 import { Link } from "react-router-dom";
@@ -17,12 +18,19 @@ import AdminShell from "./AdminShell";
 import { API_ORIGIN } from "../config";
 
 const API_URL = API_ORIGIN;
-const getPhotoUrl = (url: string) => {
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    return url;
+
+const getPhotoUrl = (url?: string | null) => {
+  if (!url) return "";
+
+  const cleanUrl = url.trim();
+
+  // Cloudinary or other absolute image URL
+  if (/^https?:\/\//i.test(cleanUrl)) {
+    return cleanUrl;
   }
 
-  return `${API_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+  // Legacy relative backend upload URL
+  return `${API_ORIGIN.replace(/\/+$/, "")}/${cleanUrl.replace(/^\/+/, "")}`;
 };
 
 type WallPhoto = {
@@ -36,11 +44,11 @@ type WallPhoto = {
 
 export default function AdminPhotos() {
   const { confirm, dialog } = useDialog();
+
   const [photos, setPhotos] = useState<WallPhoto[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
-
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -56,9 +64,18 @@ export default function AdminPhotos() {
         throw new Error(data.message || "Unable to load photos.");
       }
 
-      setPhotos(data.photos || []);
+      setPhotos(
+        (data.photos || []).map((photo: WallPhoto) => ({
+          ...photo,
+          imageUrl: photo.imageUrl || "",
+          ownerName: photo.ownerName || "Unknown customer",
+          caption: photo.caption || "",
+        }))
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load photos.");
+      setError(
+        err instanceof Error ? err.message : "Unable to load photos."
+      );
     } finally {
       setLoading(false);
     }
@@ -96,7 +113,10 @@ export default function AdminPhotos() {
         throw new Error(data.message || "Unable to remove this photo.");
       }
 
-      setPhotos((previous) => previous.filter((p) => p.id !== photo.id));
+      setPhotos((previous) =>
+        previous.filter((p) => p.id !== photo.id)
+      );
+
       setMessage("Photo removed from the Memory Wall.");
     } catch (err) {
       setError(
@@ -117,6 +137,7 @@ export default function AdminPhotos() {
   );
 
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
   const thisWeek = photos.filter(
     (photo) => new Date(photo.createdAt).getTime() >= weekAgo
   ).length;
@@ -157,7 +178,10 @@ export default function AdminPhotos() {
               disabled={loading}
               className="inline-flex items-center justify-center gap-2 bg-black text-white px-5 py-3 rounded-xl text-sm font-semibold hover:bg-gray-800 disabled:opacity-50"
             >
-              <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+              <RefreshCw
+                size={16}
+                className={loading ? "animate-spin" : ""}
+              />
               Refresh
             </button>
           </div>
@@ -212,8 +236,7 @@ export default function AdminPhotos() {
               <div>
                 <h2 className="font-bold text-lg">Memory Wall Photos</h2>
                 <p className="text-sm text-gray-500 mt-1">
-                  {filtered.length} photo{filtered.length === 1 ? "" : "s"}{" "}
-                  found
+                  {filtered.length} photo{filtered.length === 1 ? "" : "s"} found
                 </p>
               </div>
 
@@ -252,13 +275,29 @@ export default function AdminPhotos() {
                   key={photo.id}
                   className="bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col"
                 >
-                  <div className="aspect-[46/62] bg-gray-100">
-                    <img
-  src={getPhotoUrl(photo.imageUrl)}
-  alt={photo.caption || "Customer photo"}
-  className="w-full h-full object-cover"
-  loading="lazy"
-/>
+                  <div className="aspect-[46/62] bg-gray-100 relative">
+                    {photo.imageUrl ? (
+                      <img
+                        src={getPhotoUrl(photo.imageUrl)}
+                        alt={photo.caption || "Customer photo"}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                          const fallback =
+                            e.currentTarget.nextElementSibling as HTMLElement | null;
+                          if (fallback) fallback.style.display = "flex";
+                        }}
+                      />
+                    ) : null}
+
+                    <div
+                      className="absolute inset-0 items-center justify-center flex-col text-gray-400 text-sm"
+                      style={{ display: "none" }}
+                    >
+                      <Camera size={30} className="mb-2" />
+                      Image unavailable
+                    </div>
                   </div>
 
                   <div className="p-3 flex-1 flex flex-col">
@@ -271,11 +310,13 @@ export default function AdminPhotos() {
                     </p>
 
                     <p className="text-xs text-gray-400 mt-0.5">
-                      {new Date(photo.createdAt).toLocaleDateString("en-PH", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
+                      {photo.createdAt
+                        ? new Date(photo.createdAt).toLocaleDateString("en-PH", {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })
+                        : "Date unavailable"}
                     </p>
 
                     <button
@@ -297,6 +338,7 @@ export default function AdminPhotos() {
           )}
         </section>
       </main>
+
       {dialog}
     </AdminShell>
   );
