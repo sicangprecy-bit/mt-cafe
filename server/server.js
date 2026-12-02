@@ -797,28 +797,12 @@ app.post("/api/auth/login", async (req, res) => {
 
         const customer = rows[0];
 
-        // Accounts created with Google can ALSO sign in with their email once
-        // they have a password (they create one through "Forgot password").
-        if (customer.account_status === "inactive") {
-            return res.status(403).json({
-                success: false,
-                message: "Please complete your email verification first."
-            });
-        }
-
-        if (customer.account_status !== "active") {
-            return res.status(403).json({
-                success: false,
-                message: "Your account is not currently available."
-            });
-        }
-
+        // Google-only accounts cannot use password login.
         if (!customer.password_hash) {
-            // Google-only account that has no password yet.
             if (customer.auth_provider === "google") {
                 return res.status(400).json({
                     success: false,
-                    message: "This account was created with Google and has no password yet. Tap \"Forgot password\" to create one, or continue with Google."
+                    message: 'This account was created with Google and has no password yet. Tap "Forgot password" to create one, or continue with Google.'
                 });
             }
 
@@ -828,6 +812,7 @@ app.post("/api/auth/login", async (req, res) => {
             });
         }
 
+        // Always verify the password before checking account status.
         const passwordMatches = await bcrypt.compare(
             password,
             customer.password_hash
@@ -840,7 +825,37 @@ app.post("/api/auth/login", async (req, res) => {
             });
         }
 
-        // No OTP on login. OTP is only used when creating a new account.
+        // Recover registration verification if the user refreshed
+        // before entering the original OTP.
+        if (customer.account_status === "inactive") {
+            if (customer.auth_provider !== "local") {
+                return res.status(403).json({
+                    success: false,
+                    message: "Your account is not currently available."
+                });
+            }
+
+            const pendingToken = await startEmailVerification(
+                customer,
+                "register_otp"
+            );
+
+            return res.json({
+                success: true,
+                requiresOtp: true,
+                requiresOTP: true,
+                pendingToken,
+                message: "Your account is not verified yet. A new verification code has been sent to your email."
+            });
+        }
+
+        if (customer.account_status !== "active") {
+            return res.status(403).json({
+                success: false,
+                message: "Your account is not currently available."
+            });
+        }
+
         return res.json({
             success: true,
             message: "Signed in successfully.",
