@@ -741,33 +741,23 @@ app.post("/api/auth/register", async (req, res) => {
             "register_otp"
         );
 
-        let emailSent = false;
-
-        try {
-            await startEmailVerification(
-                customer,
-                "register_otp"
-            );
-
-            emailSent = true;
-        } catch (emailError) {
-            // Keep the newly created account.
-            // The customer can use the resend verification endpoint.
-            console.error(
-                "Registration OTP email error:",
-                emailError
-            );
-        }
-
+        // Start sending the OTP without blocking registration.
+startEmailVerification(
+    customer,
+    "register_otp"
+).catch((emailError) => {
+    console.error(
+        "Registration OTP email error:",
+        emailError
+    );
+});
         return res.status(201).json({
             success: true,
             requiresOtp: true,
             requiresOTP: true,
             pendingToken,
-            emailSent,
-            message: emailSent
-                ? "A verification code has been sent to your email."
-                : "Your account was created, but the verification email could not be sent. Please try resending your verification code."
+            emailSent: false,
+message: "Your account was created. Your verification email is being processed."
         });
 
     } catch (error) {
